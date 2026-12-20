@@ -311,11 +311,13 @@ than together.
 
 1. **Market data platform.** Licence-clean sources, a fixed request budget, a
    daily publish. Done.
-2. **Backtest engine.** A small set of strategies over stored daily bars,
-   measured against buy-and-hold, with fees and slippage charged and
-   risk-adjusted results reported: CAGR, Sharpe, max drawdown, turnover, and
-   fees as a share of gross return. A signal computed on bar *t* executes at
-   *t+1*'s open, never at *t*'s close. Not started.
+2. **Backtest engine.** A small set of strategies measured against
+   buy-and-hold, with fees and slippage charged and risk-adjusted results
+   reported. A signal computed on bar *t* is never filled at *t*'s close.
+   **Done, v1 (weekly)**: see [Backtest](#backtest-stage-2-v1). v1 runs on the
+   weekly cross-asset series Petra already stores, so it fills at the next
+   week's close. Daily bars, daily crypto history and a third coin are
+   deferred.
 3. **Paper execution.** A scheduled job that computes a signal, simulates a
    fill, logs it, and reports the gap between what the backtest predicted and
    what the scheduled run produced. Not started.
@@ -332,6 +334,88 @@ than together.
 Execution is simulated throughout. No real orders and no real money at any
 step.
 
+## Backtest (stage 2, v1)
+
+```bash
+# with the data branch unpacked into web/data (see Local run)
+python -m app.backtest            # writes backtest/results.json and manifest.json
+```
+
+**What it runs on.** The nine weekly series in `crossasset.json`, already on
+the `data` branch: SPY and QQQ (adjusted, so total return), BTC and ETH,
+gold, silver, WTI, Brent and natural gas. No new data source and no extra
+requests. Weekly closes only.
+
+**Conventions:**
+
+- A signal formed at the close of week *t* is filled at the close of week
+  *t+1*. Petra stores closes, not opens, so the next close is the first price
+  available after the signal. Each strategy only ever sees prices up to the
+  current bar.
+- Long or flat, no shorting, no leverage. Cash earns nothing, and Sharpe and
+  Sortino use a risk-free rate of zero.
+- Costs are charged on every change of exposure: **0.10% fee + 0.05%
+  slippage per side**, on the notional traded. These are assumptions, not
+  quotes from a venue. Both are command-line flags.
+- Every strategy is measured over the same window, after a 52-week warm-up,
+  so the benchmark is not credited with the year the others spend waiting.
+
+**Strategies:**
+
+1. Buy-and-hold, the benchmark.
+2. SMA crossover: long while the 10-week average is above the 40-week (the
+   weekly equivalent of 50/200-day).
+3. Time-series momentum: long while the trailing 52-week return is positive.
+
+**Measured results**, 2022-12-30 to 2026-12-18 (207 weeks). These come from
+`backtest/results.json`, produced by engine 1.0.0 at commit `0ca6119` on the
+data branch's `crossasset.json` (SHA-256 in `backtest/manifest.json`).
+
+The table is for an equal-weight basket of BTC, ETH, gold, QQQ and SPY, with
+each sleeve running the strategy and rebalanced every 4 weeks:
+
+| Strategy | Total return | CAGR | Sharpe | Sortino | Max drawdown | Calmar | Avg. exposure | Fees / gross gain |
+|---|---|---|---|---|---|---|---|---|
+| Buy-and-hold | +130.5% | +23.3% | 0.96 | 1.55 | -28.8% | 0.81 | 100% | 1.04% |
+| Momentum 52w | +104.1% | +19.6% | 1.11 | 1.86 | -14.7% | 1.33 | 78% | 1.87% |
+| SMA 10/40 | +44.8% | +9.8% | 0.58 | 0.89 | -26.8% | 0.36 | 79% | 3.62% |
+
+- Over this window, buy-and-hold made the most money. Momentum gave up some
+  of that return but roughly halved the worst drawdown, and its risk-adjusted
+  figures are the best of the three.
+- The 10/40 crossover trailed on both measures, partly because it traded in
+  and out of ETH badly: ETH lost 72% under it, against +19% held.
+- Per-asset results, including the commodities, are in `results.json`.
+- Four years is a short sample and one market regime. This is a first
+  measurement, not evidence that any rule works.
+
+**Caveats:**
+
+- **Selection bias.** The basket is today's choice of assets, run backwards.
+  Picking assets that are still prominent now flatters every strategy, most
+  of all buy-and-hold. There is no point-in-time universe to fix this.
+- **Equal weight is a bet**, not a neutral default. It holds far more crypto
+  than a market-cap weighting would.
+- **Correlation is not diversification.** Over the window, weekly returns
+  correlate 0.81 between BTC and ETH and 0.94 between SPY and QQQ. The basket
+  holds fewer independent bets than five members suggest.
+- **Spot is not investable.** Gold stands in for a gold ETF and ignores its
+  fee. Oil, gas and silver are spot series that nobody can buy, so they are
+  reported per asset but kept out of the basket.
+- **Weekly fills are coarse.** A week is a long time to wait for an exit,
+  and the drawdowns above are measured at weekly closes, so intra-week lows
+  were deeper.
+
+**Determinism.** The results document is a pure function of its input, so
+the same `crossasset.json` gives byte-identical output, and a golden-file
+test pins this. `manifest.json` records:
+
+- the commit,
+- whether `app/` had uncommitted changes,
+- the input's SHA-256 and `updated` stamp,
+- every parameter,
+- the engine version.
+
 ## Tests and CI
 
 ```bash
@@ -340,7 +424,7 @@ ruff check .
 pytest
 ```
 
-73 tests, all offline — both providers are faked, so the suite costs none of
+86 tests, all offline — both providers are faked, so the suite costs none of
 the 25-request daily budget and cannot be broken by a provider outage. CI
 (`.github/workflows/ci.yml`) runs on every push to `main`, every pull request,
 and by hand, as two jobs:
@@ -430,6 +514,9 @@ workflow runs daily and on `workflow_dispatch`, which takes an optional
 - `app/alphavantage.py` — price and history client, with the request budget
 - `app/edgar.py` — filings and XBRL fundamentals
 - `app/config.py` — tracked symbols, display names, sector map
+- `app/backtest/` — stage 2: strategies, the simulation loop and metrics,
+  and `python -m app.backtest`
+- `backtest/` — the latest measured results and their manifest
 - `web/index.html` — the entire front end; React from a CDN, no build step
 - `.github/workflows/publish.yml` — fetch, push the data branch, alert on failure
 
