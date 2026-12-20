@@ -33,6 +33,7 @@ terms. `PETRA_FORCE_MODE=weekday|weekend` overrides it.
 | `app/alphavantage.py` | Daily/weekly series, request budget, quota detection |
 | `app/edgar.py` | CIK resolution, filings, XBRL shares and EPS |
 | `app/config.py` | Tracked symbols, names, sector map, limits |
+| `app/backtest/` | Stage 2 backtest: weekly, fill at next close, golden-file pinned |
 | `web/index.html` | Entire front end; React UMD from cdnjs, no build step |
 | `.github/workflows/publish.yml` | Fetch, push data branch, alert on failure |
 
