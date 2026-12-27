@@ -104,6 +104,34 @@ def build_results(
     }
 
 
+def build_curves(
+    data: dict, costs: Costs | None = None, basket_members: tuple[str, ...] = BASKET
+) -> dict:
+    """Weekly value of 1.0 invested, after costs: what the dashboard draws.
+
+    Kept out of `build_results` so the results document stays small and its
+    golden file only moves when a measured figure does.
+    """
+    costs = costs or Costs()
+    series = {k: _clean(s["values"]) for k, s in sorted(data["series"].items())}
+    members = {k: series[k] for k in basket_members if k in series}
+
+    def path(run: dict) -> list[float]:
+        return [_r(v) for v in run["net_path"]]
+
+    return {
+        "dates": data["dates"][WARMUP:],
+        "basket": {
+            name: path(basket(members, fn, costs, WARMUP, REBALANCE_EVERY))
+            for name, fn in STRATEGIES.items()
+        },
+        "per_asset": {
+            sym: {name: path(simulate(p, fn, costs, WARMUP)) for name, fn in STRATEGIES.items()}
+            for sym, p in series.items()
+        },
+    }
+
+
 def dumps(doc: dict) -> str:
     return json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
@@ -139,7 +167,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--data", default=os.path.join("web", "data", "crossasset.json"),
                     help="crossasset.json from the data branch (see README, Local run)")
     ap.add_argument("--out", default="backtest",
-                    help="directory for results.json and manifest.json")
+                    help="directory for the results, curves and manifest files")
     ap.add_argument("--fee", type=float, default=Costs.fee,
                     help="fee per side, fraction of notional")
     ap.add_argument("--slippage", type=float, default=Costs.slippage,
@@ -153,7 +181,12 @@ def main(argv: list[str] | None = None) -> int:
     results = build_results(data, costs)
 
     os.makedirs(args.out, exist_ok=True)
-    for name, doc in (("results.json", results), ("manifest.json", manifest(raw, data, costs))):
+    documents = {
+        "results.json": results,
+        "curves.json": build_curves(data, costs),
+        "manifest.json": manifest(raw, data, costs),
+    }
+    for name, doc in documents.items():
         with open(os.path.join(args.out, name), "w", encoding="utf-8", newline="\n") as f:
             f.write(dumps(doc))
     w = results["window"]

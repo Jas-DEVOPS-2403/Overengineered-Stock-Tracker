@@ -28,6 +28,12 @@ a{color:var(--ink)} a:hover{color:var(--mute)}
 .iconbtn:hover{background:var(--soft);color:var(--ink)}
 .addtile:hover{background:var(--soft);color:var(--ink)}
 
+/* Backtest strategies: three categorical hues, stepped per theme. Kept apart
+   from --up/--down, which mean gain and loss everywhere else on the page. */
+:root,[data-theme="light"]{--s1:#257de0;--s2:#f47230;--s3:#00b894}
+.bt{scrollbar-color:var(--line) transparent}
+[data-theme="dark"]{--s1:#338ced;--s2:#e76624;--s3:#00a888}
+
 /* Intraday band: label beside the strip on wide screens, above it on
    phones, where a side label would squeeze the strip and clip TradingView's
    attribution line. */
@@ -117,7 +123,9 @@ const set = (key, value) => {
 // Pages serves `cache-control: max-age=600` and the header is not
 // configurable, so the date stamp is what makes a new publish visible.
 // ---------------------------------------------------------------------------
-const FILES = ["latest", "daily", "weekly", "meta", "filings", "crossasset"];
+const FILES = ["latest", "daily", "weekly", "meta", "filings", "crossasset",
+  // Local only, written by `python -m app.backtest --out web/data/backtest`.
+  "backtest/results", "backtest/curves"];
 
 // Weeks shown per comparison window. Weekly bars, so 52 to the year.
 const CA_WINDOWS = [["1Y", 52], ["3Y", 156], ["5Y", 260]];
@@ -348,6 +356,107 @@ class TVTape extends React.Component {
       // rather than collapsing the layout.
       style: { flex: "1 1 auto", minWidth: 0, minHeight: 58 },
     });
+  }
+}
+
+/**
+ * Stage 2's results: one curve per strategy, and the figures behind them.
+ *
+ * Reads what `python -m app.backtest --out web/data/backtest` wrote. The
+ * page computes nothing here, so it cannot disagree with the engine. With no
+ * such files the section is absent, which is the normal state of a checkout
+ * that has not run the backtest.
+ */
+const BT_STRATEGIES = [
+  ["buy_and_hold", "Buy and hold", "var(--s1)"],
+  ["sma_10_40", "SMA 10/40", "var(--s2)"],
+  ["momentum_52", "Momentum 52w", "var(--s3)"],
+];
+const btPct = x => (x === null || x === undefined) ? "--" : (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(1) + "%";
+const btShare = x => (x === null || x === undefined) ? "--" : (x * 100).toFixed(1) + "%";
+const BT_COLUMNS = [
+  ["Total return", "total_return", btPct, "After costs"],
+  ["CAGR", "cagr", btPct, "Compound annual growth rate"],
+  ["Volatility", "volatility", btShare, "Annualised from weekly returns"],
+  ["Sharpe", "sharpe", fmt, "Return per unit of volatility, risk-free rate 0"],
+  ["Sortino", "sortino", fmt, "Return per unit of downside volatility"],
+  ["Max drawdown", "max_drawdown", btPct, "Worst fall from a peak, at weekly closes"],
+  ["Calmar", "calmar", fmt, "CAGR divided by max drawdown"],
+  ["Invested", "exposure", btShare, "Average share of capital in the market"],
+  ["Hit rate", "hit_rate", btShare, "Share of invested weeks that gained"],
+  ["Trades", "trades", String, "Changes of signal, excluding basket rebalances"],
+  ["Turnover / yr", "turnover_per_year", x => fmt(x) + "×", "Notional traded per year, as a multiple of capital"],
+  ["Costs / gain", "fees_share_of_gross", btShare, "Share of the gross gain lost to costs; blank when there was no gain"],
+];
+
+class Backtest extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { target: "BASKET", at: null };
+  }
+
+  render() {
+    const { results, curves, names } = this.props;
+    if (!results.basket || !curves.basket) return null;
+    const target = this.state.target;
+    const isBasket = target === "BASKET";
+    const summary = isBasket ? results.basket.results : results.per_asset[target];
+    const paths = isBasket ? curves.basket : curves.per_asset[target];
+    const dates = curves.dates, n = dates.length;
+
+    // Log scale, as in the chart above: equal heights are equal percentage moves.
+    const W = 800, H = 260, pad = 8;
+    const all = BT_STRATEGIES.flatMap(([k]) => paths[k]);
+    const lo = Math.log(Math.min(...all)), hi = Math.log(Math.max(...all)), span = hi - lo || 1;
+    const X = i => (i / (n - 1)) * W;
+    const Y = v => pad + (H - 2 * pad) * (1 - (Math.log(v) - lo) / span);
+    let ticks = [0.1, 0.2, 0.3, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12].filter(t => Math.log(t) >= lo && Math.log(t) <= hi);
+    const at = this.state.at === null ? null : Math.min(this.state.at, n - 1);
+    const move = e => {
+      const box = e.currentTarget.getBoundingClientRect();
+      const i = Math.round(((e.clientX - box.left) / box.width) * (n - 1));
+      this.setState({ at: Math.max(0, Math.min(n - 1, i)) });
+    };
+    const targets = ["BASKET"].concat(Object.keys(results.per_asset).sort());
+    const cell = { padding: "8px 10px", textAlign: "right", whiteSpace: "nowrap", borderTop: "1px solid var(--line)" };
+    const swatch = color => h("span", { style: { display: "inline-block", width: 14, height: 3, borderRadius: 2, background: color, marginRight: 8, verticalAlign: "middle" } });
+    const costs = results.costs;
+
+    return h("section", { id: "backtest", "aria-label": "Backtest results", style: { maxWidth: 1480, margin: "0 auto", padding: "0 28px 40px", boxSizing: "border-box" } },
+      h("div", { className: "bt", style: { background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 10, padding: "16px 18px" } },
+        h("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: 12, marginBottom: 4 } },
+          h("h2", { style: { margin: 0, fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--mute)" } }, "Backtest · simulated"),
+          h("div", { style: { display: "flex", flexWrap: "wrap", gap: 4 } },
+            targets.map(t => h("button", { key: t, "aria-pressed": t === target, onClick: () => this.setState({ target: t, at: null }), style: { border: 0, borderRadius: 6, padding: "4px 10px", fontFamily: MONO, fontSize: 12, cursor: "pointer", background: t === target ? "var(--ink)" : "var(--soft)", color: t === target ? "var(--bg)" : "var(--ink)" } }, t === "BASKET" ? "Basket" : t)))),
+        h("div", { style: { fontSize: 12.5, color: "var(--mute)", marginBottom: 12 } },
+          (isBasket ? "Equal weight: " + results.basket.members.join(", ") + ", rebalanced every " + results.basket.rebalance_every_weeks + " weeks" : (names[target] || target))
+          + ". Value of 1.00 invested on " + results.window.start + ", after costs, to " + results.window.end + ". Log scale, weekly closes."),
+        h("div", { style: { display: "flex", flexWrap: "wrap", gap: "4px 18px", fontSize: 12.5, marginBottom: 8 } },
+          BT_STRATEGIES.map(([k, name, color]) => h("span", { key: k }, swatch(color), name))),
+        h("div", { style: { position: "relative", marginLeft: 44 }, onPointerMove: move, onPointerDown: move, onPointerLeave: () => this.setState({ at: null }) },
+          h("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", role: "img", "aria-label": "Value of 1.00 invested, by strategy; figures in the table below", style: { width: "100%", height: H, display: "block" } },
+            ticks.map(t => h("line", { key: t, x1: 0, x2: W, y1: Y(t), y2: Y(t), stroke: "var(--line)", strokeWidth: 1, vectorEffect: "non-scaling-stroke" })),
+            BT_STRATEGIES.map(([k, , color]) => h("polyline", { key: k, points: paths[k].map((v, i) => X(i).toFixed(1) + "," + Y(v).toFixed(1)).join(" "), fill: "none", stroke: color, strokeWidth: 2, strokeLinejoin: "round", vectorEffect: "non-scaling-stroke" })),
+            at === null ? null : h("line", { x1: X(at), x2: X(at), y1: 0, y2: H, stroke: "var(--mute)", strokeWidth: 1, vectorEffect: "non-scaling-stroke" })),
+          ticks.map(t => h("span", { key: t, style: { position: "absolute", left: -44, width: 36, textAlign: "right", top: Y(t) - 7, fontFamily: MONO, fontSize: 10.5, lineHeight: "14px", color: "var(--mute)" } }, t.toFixed(2))),
+          at === null ? null : h("div", { style: { position: "absolute", top: 6, [at > n / 2 ? "right" : "left"]: `calc(${(at > n / 2 ? 1 - at / (n - 1) : at / (n - 1)) * 100}% + 10px)`, pointerEvents: "none", background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 8, boxShadow: "0 8px 20px var(--shade)", padding: "8px 10px", fontSize: 12, whiteSpace: "nowrap" } },
+            h("div", { style: { fontFamily: MONO, color: "var(--mute)", marginBottom: 4 } }, dates[at]),
+            BT_STRATEGIES.map(([k, name, color]) => h("div", { key: k, style: { display: "flex", justifyContent: "space-between", gap: 14 } },
+              h("span", null, swatch(color), name),
+              h("span", { style: { fontFamily: MONO } }, fmt(paths[k][at])))))),
+        h("div", { style: { display: "flex", justifyContent: "space-between", marginLeft: 44, fontFamily: MONO, fontSize: 10.5, color: "var(--mute)", marginTop: 4 } },
+          h("span", null, dates[0]), h("span", null, dates[n - 1])),
+        h("div", { tabIndex: 0, role: "region", "aria-label": "Backtest figures", style: { overflowX: "auto", marginTop: 14 } },
+          h("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 12.5 } },
+            h("thead", null, h("tr", { style: { color: "var(--mute)" } },
+              h("th", { scope: "col", style: { ...cell, borderTop: 0, textAlign: "left", fontWeight: 500 } }, "Strategy"),
+              BT_COLUMNS.map(([label, , , tip]) => h("th", { key: label, scope: "col", title: tip, style: { ...cell, borderTop: 0, fontWeight: 500 } }, label)))),
+            h("tbody", null, BT_STRATEGIES.map(([k, name, color]) => h("tr", { key: k, title: results.strategies[k] },
+              h("th", { scope: "row", style: { ...cell, textAlign: "left", fontWeight: 600 } }, swatch(color), name),
+              BT_COLUMNS.map(([label, field, show]) => h("td", { key: label, style: { ...cell, fontFamily: MONO } }, show(summary[k][field])))))))),
+        h("div", { style: { fontSize: 11, color: "var(--mute)", marginTop: 14, lineHeight: 1.5, borderTop: "1px solid var(--line)", paddingTop: 10 } },
+          h("div", null, `SMA 10/40 is long while the 10-week average is above the 40-week. Momentum 52w is long while the trailing 52-week return is positive. Otherwise each sits in cash, earning nothing. A signal at one week's close is filled at the next week's close. Assumed costs per side: ${(costs.fee * 100).toFixed(2)}% fee and ${(costs.slippage * 100).toFixed(2)}% slippage.`),
+          h("div", null, "Simulated on past prices, with assets chosen in hindsight, over one short period. Not evidence that a rule works, and not investment advice. Spot commodities cannot be bought at these prices."))));
   }
 }
 
@@ -754,6 +863,10 @@ class App extends React.Component {
       h("main", { style: { maxWidth: 1480, margin: "0 auto", padding: "0 28px 56px", boxSizing: "border-box", display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 12 } },
         this.renderHighlights(v), this.renderTiles(v), this.renderNews(v)),
       this.renderCrossAsset(v),
+      h(Backtest, {
+        results: this.state.data["backtest/results"], curves: this.state.data["backtest/curves"],
+        names: Object.fromEntries(Object.entries(this.state.data.crossasset.series || {}).map(([k, s]) => [k, s.name])),
+      }),
       this.renderFooter(v),
       v.hasOpen ? this.renderModal(v) : null);
   }
