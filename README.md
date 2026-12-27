@@ -338,7 +338,8 @@ step.
 
 ```bash
 # with the data branch unpacked into web/data (see Local run)
-python -m app.backtest            # writes backtest/results.json and manifest.json
+python -m app.backtest            # writes results, curves and manifest to backtest/
+python -m app.backtest --out web/data/backtest    # same, shown on the local dashboard
 ```
 
 **What it runs on.** The nine weekly series in `crossasset.json`, already on
@@ -424,7 +425,7 @@ ruff check .
 pytest
 ```
 
-86 tests, all offline — both providers are faked, so the suite costs none of
+87 tests, all offline — both providers are faked, so the suite costs none of
 the 25-request daily budget and cannot be broken by a provider outage. CI
 (`.github/workflows/ci.yml`) runs on every push to `main`, every pull request,
 and by hand, as two jobs:

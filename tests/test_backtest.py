@@ -15,7 +15,7 @@ import os
 import pytest
 
 from app.backtest.engine import Costs, basket, exposures, max_drawdown, metrics, simulate
-from app.backtest.run import build_results, dumps
+from app.backtest.run import build_curves, build_results, dumps
 from app.backtest.strategies import STRATEGIES, WARMUP, buy_and_hold, momentum, sma_crossover
 
 GOLDEN = os.path.join(os.path.dirname(__file__), "golden", "backtest_results.json")
@@ -134,6 +134,19 @@ def test_results_match_the_golden_file():
             f.write(out)
     with open(GOLDEN, encoding="utf-8") as f:
         assert out == f.read()
+
+
+def test_curves_end_where_the_results_say():
+    # The dashboard draws one file and tabulates the other; they must agree.
+    results = build_results(_fixture(), basket_members=MEMBERS)
+    curves = build_curves(_fixture(), basket_members=MEMBERS)
+    pairs = [(curves["basket"], results["basket"]["results"])]
+    pairs += [(curves["per_asset"][s], results["per_asset"][s]) for s in MEMBERS]
+    for paths, summary in pairs:
+        for name in STRATEGIES:
+            assert len(paths[name]) == len(curves["dates"])
+            assert paths[name][0] == 1.0
+            assert paths[name][-1] - 1 == pytest.approx(summary[name]["total_return"], abs=2e-6)
 
 
 def test_too_short_a_history_is_refused():
