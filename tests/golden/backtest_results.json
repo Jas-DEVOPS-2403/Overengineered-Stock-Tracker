@@ -1,0 +1,246 @@
+{
+  "basket": {
+    "members": [
+      "AAA",
+      "BBB",
+      "CCC"
+    ],
+    "rebalance_every_weeks": 4,
+    "results": {
+      "buy_and_hold": {
+        "cagr": -0.063888,
+        "calmar": -0.651021,
+        "exposure": 0.962963,
+        "fees_paid": 0.00203,
+        "fees_share_of_gross": null,
+        "gross_return": -0.031726,
+        "hit_rate": 0.538462,
+        "max_drawdown": -0.098135,
+        "sharpe": -0.669848,
+        "sortino": -0.875857,
+        "total_return": -0.033699,
+        "trades": 3,
+        "turnover_per_year": 2.617015,
+        "volatility": 0.092355
+      },
+      "momentum_52": {
+        "cagr": 0.083623,
+        "calmar": 1.877554,
+        "exposure": 0.642523,
+        "fees_paid": 0.001156,
+        "fees_share_of_gross": 0.027453,
+        "gross_return": 0.043783,
+        "hit_rate": 0.615385,
+        "max_drawdown": -0.044538,
+        "sharpe": 1.708182,
+        "sortino": 3.039714,
+        "total_return": 0.042581,
+        "trades": 2,
+        "turnover_per_year": 1.478738,
+        "volatility": 0.047691
+      },
+      "sma_10_40": {
+        "cagr": -0.123386,
+        "calmar": -1.214587,
+        "exposure": 0.753241,
+        "fees_paid": 0.002714,
+        "fees_share_of_gross": null,
+        "gross_return": -0.063537,
+        "hit_rate": 0.461538,
+        "max_drawdown": -0.101587,
+        "sharpe": -1.758863,
+        "sortino": -2.030168,
+        "total_return": -0.066092,
+        "trades": 5,
+        "turnover_per_year": 3.506917,
+        "volatility": 0.0733
+      }
+    },
+    "return_correlation": {
+      "AAA": {
+        "AAA": 1.0,
+        "BBB": -0.390068,
+        "CCC": 0.005602
+      },
+      "BBB": {
+        "AAA": -0.390068,
+        "BBB": 1.0,
+        "CCC": 0.204619
+      },
+      "CCC": {
+        "AAA": 0.005602,
+        "BBB": 0.204619,
+        "CCC": 1.0
+      }
+    },
+    "weighting": "equal"
+  },
+  "convention": "Weekly closes. A signal formed at the close of week t is filled at the close of week t+1 and earns from there. Long/flat only. Costs per side, on notional traded. Risk-free rate 0. Every strategy is measured over the same window, after a 52-week warm-up.",
+  "costs": {
+    "fee": 0.001,
+    "slippage": 0.0005
+  },
+  "engine_version": "1.0.0",
+  "per_asset": {
+    "AAA": {
+      "buy_and_hold": {
+        "cagr": 0.217751,
+        "calmar": 2.067965,
+        "exposure": 0.962963,
+        "fees_paid": 0.0015,
+        "fees_share_of_gross": 0.015215,
+        "gross_return": 0.10937,
+        "hit_rate": 0.538462,
+        "max_drawdown": -0.105297,
+        "sharpe": 2.035729,
+        "sortino": 3.986656,
+        "total_return": 0.107706,
+        "trades": 1,
+        "turnover_per_year": 1.925926,
+        "volatility": 0.099279
+      },
+      "momentum_52": {
+        "cagr": 0.217751,
+        "calmar": 2.067965,
+        "exposure": 0.962963,
+        "fees_paid": 0.0015,
+        "fees_share_of_gross": 0.015215,
+        "gross_return": 0.10937,
+        "hit_rate": 0.538462,
+        "max_drawdown": -0.105297,
+        "sharpe": 2.035729,
+        "sortino": 3.986656,
+        "total_return": 0.107706,
+        "trades": 1,
+        "turnover_per_year": 1.925926,
+        "volatility": 0.099279
+      },
+      "sma_10_40": {
+        "cagr": 0.217751,
+        "calmar": 2.067965,
+        "exposure": 0.962963,
+        "fees_paid": 0.0015,
+        "fees_share_of_gross": 0.015215,
+        "gross_return": 0.10937,
+        "hit_rate": 0.538462,
+        "max_drawdown": -0.105297,
+        "sharpe": 2.035729,
+        "sortino": 3.986656,
+        "total_return": 0.107706,
+        "trades": 1,
+        "turnover_per_year": 1.925926,
+        "volatility": 0.099279
+      }
+    },
+    "BBB": {
+      "buy_and_hold": {
+        "cagr": -0.413798,
+        "calmar": -1.51509,
+        "exposure": 0.962963,
+        "fees_paid": 0.0015,
+        "fees_share_of_gross": null,
+        "gross_return": -0.241047,
+        "hit_rate": 0.384615,
+        "max_drawdown": -0.273118,
+        "sharpe": -1.810531,
+        "sortino": -2.196086,
+        "total_return": -0.242185,
+        "trades": 1,
+        "turnover_per_year": 1.925926,
+        "volatility": 0.27353
+      },
+      "momentum_52": {
+        "cagr": 0.0,
+        "calmar": null,
+        "exposure": 0.0,
+        "fees_paid": 0.0,
+        "fees_share_of_gross": null,
+        "gross_return": 0.0,
+        "hit_rate": null,
+        "max_drawdown": 0.0,
+        "sharpe": null,
+        "sortino": null,
+        "total_return": 0.0,
+        "trades": 0,
+        "turnover_per_year": 0.0,
+        "volatility": 0.0
+      },
+      "sma_10_40": {
+        "cagr": -0.488979,
+        "calmar": -1.661428,
+        "exposure": 0.333333,
+        "fees_paid": 0.003992,
+        "fees_share_of_gross": null,
+        "gross_return": -0.291127,
+        "hit_rate": 0.111111,
+        "max_drawdown": -0.294313,
+        "sharpe": -4.006606,
+        "sortino": -3.57343,
+        "total_return": -0.294313,
+        "trades": 3,
+        "turnover_per_year": 5.777778,
+        "volatility": 0.163185
+      }
+    },
+    "CCC": {
+      "buy_and_hold": {
+        "cagr": 0.027267,
+        "calmar": 0.517693,
+        "exposure": 0.962963,
+        "fees_paid": 0.0015,
+        "fees_share_of_gross": 0.097716,
+        "gross_return": 0.01559,
+        "hit_rate": 0.423077,
+        "max_drawdown": -0.052671,
+        "sharpe": 0.305302,
+        "sortino": 0.470429,
+        "total_return": 0.014066,
+        "trades": 1,
+        "turnover_per_year": 1.925926,
+        "volatility": 0.105751
+      },
+      "momentum_52": {
+        "cagr": 0.027267,
+        "calmar": 0.517693,
+        "exposure": 0.962963,
+        "fees_paid": 0.0015,
+        "fees_share_of_gross": 0.097716,
+        "gross_return": 0.01559,
+        "hit_rate": 0.423077,
+        "max_drawdown": -0.052671,
+        "sharpe": 0.305302,
+        "sortino": 0.470429,
+        "total_return": 0.014066,
+        "trades": 1,
+        "turnover_per_year": 1.925926,
+        "volatility": 0.105751
+      },
+      "sma_10_40": {
+        "cagr": 0.027267,
+        "calmar": 0.517693,
+        "exposure": 0.962963,
+        "fees_paid": 0.0015,
+        "fees_share_of_gross": 0.097716,
+        "gross_return": 0.01559,
+        "hit_rate": 0.423077,
+        "max_drawdown": -0.052671,
+        "sharpe": 0.305302,
+        "sortino": 0.470429,
+        "total_return": 0.014066,
+        "trades": 1,
+        "turnover_per_year": 1.925926,
+        "volatility": 0.105751
+      }
+    }
+  },
+  "strategies": {
+    "buy_and_hold": "Always invested. The benchmark.",
+    "momentum_52": "Long while the trailing 52-week return is positive.",
+    "sma_10_40": "Long while the 10-week average is above the 40-week."
+  },
+  "window": {
+    "end": "2024-W079",
+    "start": "2024-W052",
+    "weeks": 27
+  }
+}

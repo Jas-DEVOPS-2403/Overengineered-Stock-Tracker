@@ -1,0 +1,38 @@
+{
+  "commit": "0ca611930d43a44aea54a9f70b83c4f425bcfdcb",
+  "engine_version": "1.0.0",
+  "input_series": [
+    "BRENT",
+    "BTC",
+    "ETH",
+    "GOLD",
+    "NATGAS",
+    "QQQ",
+    "SILVER",
+    "SPY",
+    "WTI"
+  ],
+  "input_sha256": "6eb31fa1fd588420cd06a983265fd3e6226ef130d0629758b0a50a0ad2ba7d0a",
+  "input_updated": 1797731122,
+  "parameters": {
+    "basket": [
+      "BTC",
+      "ETH",
+      "GOLD",
+      "QQQ",
+      "SPY"
+    ],
+    "costs": {
+      "fee": 0.001,
+      "slippage": 0.0005
+    },
+    "rebalance_every_weeks": 4,
+    "strategies": [
+      "buy_and_hold",
+      "momentum_52",
+      "sma_10_40"
+    ],
+    "warmup_weeks": 52
+  },
+  "worktree_dirty": false
+}
