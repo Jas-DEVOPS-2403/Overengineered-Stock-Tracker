@@ -156,9 +156,13 @@ def run_weekday(budget: av.Budget) -> None:
             "asof": date,
         }
         newest_date = max(newest_date, date)
-        daily_pairs.setdefault(symbol, {}).update(
-            {bar_date: bar["c"] for bar_date, bar in bars}
-        )
+        # The fetch is authoritative for the period it covers, so stored
+        # points there are replaced rather than merged into. Merging alone
+        # would keep a date the provider sent in error, such as a holiday,
+        # until it aged out about 100 sessions later.
+        fresh = {bar_date: bar["c"] for bar_date, bar in bars}
+        older = {d: c for d, c in daily_pairs.get(symbol, {}).items() if d < bars[0][0]}
+        daily_pairs[symbol] = older | fresh
 
     # Everything in `symbols` so far came off the wire this run. Count it
     # before the carry-forward loop adds rows that did not.
@@ -236,12 +240,17 @@ def run_filings() -> None:
 # --------------------------------------------------------------------------
 
 def run_weekend(budget: av.Budget, half: int) -> None:
-    """Refresh half the weekly series. `half` is 0 on Saturday, 1 on Sunday."""
+    """Refresh half the weekly series. `half` is 0 on Saturday, 1 on Sunday.
+
+    The proxies go first, on Saturday, because SPY and QQQ also feed the
+    cross-asset comparison: the new week should not have to wait for Sunday.
+    """
     session = av.new_session()
     weekly_pairs = to_pairs(load("weekly.json"))
 
-    midpoint = (len(config.ALL_SYMBOLS) + 1) // 2
-    chunk = config.ALL_SYMBOLS[:midpoint] if half == 0 else config.ALL_SYMBOLS[midpoint:]
+    order = list(config.PROXIES) + list(config.TICKERS)
+    midpoint = (len(order) + 1) // 2
+    chunk = order[:midpoint] if half == 0 else order[midpoint:]
 
     fetched = 0
     for symbol in chunk:
@@ -467,6 +476,16 @@ def run_cross_asset(budget: av.Budget, reserve: int = 2) -> None:
             store(key, points)
 
     grid = weekly_grid()
+    # The grid is the union of every equity's dates, so one refreshed stock
+    # adds the new week before SPY and QQQ have a price for it. Resampling
+    # would then repeat their last close, which reads as a flat week rather
+    # than a missing one. Hold the new week back until both have it.
+    if reused:
+        covered = min(series[key]["points"][-1][0] for key in reused)
+        held = [d for d in grid if d > covered]
+        if held:
+            print(f"  cross-asset: holding back {', '.join(held)} until the proxies have it")
+            grid = [d for d in grid if d <= covered]
     out: dict[str, Any] = {}
 
     for key, row in series.items():

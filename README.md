@@ -283,6 +283,10 @@ change this design should not accept without rethinking the above.
   gap is roughly 9-11% for a broad index — which is why any cross-asset
   comparison built on this data must use the weekly series throughout rather
   than mixing the two.
+- **Market holidays are inferred, not looked up.** Alpha Vantage sent a
+  zero-volume bar for Christmas Day 2026 that repeated the previous close.
+  Zero-volume daily bars are dropped, so the page keeps showing the last real
+  session.
 - **The watchlist is per-browser.** It lives in `localStorage`; there are no
   accounts and no server to hold one.
 
@@ -425,7 +429,7 @@ ruff check .
 pytest
 ```
 
-87 tests, all offline — both providers are faked, so the suite costs none of
+91 tests, all offline — both providers are faked, so the suite costs none of
 the 25-request daily budget and cannot be broken by a provider outage. CI
 (`.github/workflows/ci.yml`) runs on every push to `main`, every pull request,
 and by hand, as two jobs:
@@ -470,7 +474,7 @@ quietly missing from the strip.
 
 **If the daily publish fails, it opens a GitHub issue** (one rolling issue,
 commented on rather than duplicated) with the run link and the likely causes.
-And once data falls more than four days behind, the page itself shows a
+And once data falls more than five days behind, the page itself shows a
 banner saying so. This project spent seven months serving March data behind a
 workflow that had quietly disabled itself; both of those exist so that cannot
 happen silently again.

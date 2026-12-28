@@ -94,6 +94,18 @@ def test_daily_bars_are_oldest_last_with_prices_parsed():
     assert out["bars"][-1][1]["v"] == 2000
 
 
+def test_a_zero_volume_holiday_bar_is_not_a_session():
+    # Sent for Christmas Day 2026: the previous close repeated, no volume.
+    # Taken as a session it made every stock on the page read +0.00%.
+    flat = {k: "345.67" for k in ("1. open", "2. high", "3. low", "4. close")}
+    session = FakeSession([{"Time Series (Daily)": {
+        "2026-12-25": {**flat, "5. volume": "0"},
+        "2026-12-24": {**flat, "5. volume": "1000"},
+    }}])
+    out = av.fetch_daily("TEST", session, budget())
+    assert [d for d, _ in out["bars"]] == ["2026-12-24"]
+
+
 def test_crypto_shape_is_date_keyed():
     session = FakeSession([{"Time Series (Digital Currency Daily)": {
         "2026-01-02": {"4. close": "40000.5"},
