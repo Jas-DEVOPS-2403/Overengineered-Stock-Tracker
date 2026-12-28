@@ -307,6 +307,31 @@ def test_weekday_tolerates_a_partial_failure(tmp_path, monkeypatch):
     assert json.loads((tmp_path / "latest.json").read_text())["symbols"]
 
 
+def test_a_stored_holiday_is_removed_by_the_next_fetch(tmp_path, monkeypatch):
+    # 2026-01-01 was stored by an earlier run and the provider no longer
+    # returns it as a session. History older than the fetch must survive.
+    from app import alphavantage as av
+
+    monkeypatch.setattr(fs, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(fs, "run_cross_asset", lambda *a, **k: None)
+    monkeypatch.setattr(fs, "run_filings", lambda *a, **k: None)
+    _write(tmp_path, "daily.json", {
+        "dates": ["2025-12-30", "2025-12-31", "2026-01-01"],
+        "closes": {config.ALL_SYMBOLS[0]: [97.0, 98.0, 98.0]},
+    })
+    day = _daily_payload()["Time Series (Daily)"]["2026-01-02"]
+    _fake_session(monkeypatch, [{"Time Series (Daily)": {
+        "2025-12-31": {**day, "4. close": "98.0"},
+        "2026-01-01": {**day, "5. volume": "0"},
+        "2026-01-02": day,
+    }}])
+    fs.run_weekday(av.Budget(25))
+    daily = json.loads((tmp_path / "daily.json").read_text())
+    assert daily["dates"] == ["2025-12-30", "2025-12-31", "2026-01-02"]
+    row = json.loads((tmp_path / "latest.json").read_text())["symbols"][config.ALL_SYMBOLS[0]]
+    assert (row["asof"], row["pc"], row["d"]) == ("2026-01-02", 98.0, 2.0)
+
+
 # ---------------------------------------------------------------------------
 # Cross-asset rotation: budget reserve, equity reuse, and failing loudly
 # ---------------------------------------------------------------------------
@@ -365,6 +390,52 @@ def test_cross_asset_reuses_the_equity_proxies_from_weekly_json(tmp_path, monkey
     for key in config.CROSS_ASSET_FROM_WEEKLY:
         assert key in published
         assert any(v is not None for v in published[key]["values"])
+
+
+def test_a_new_week_waits_until_the_proxies_have_it(tmp_path, monkeypatch):
+    # AAPL has the week of 2026-01-09 and SPY and QQQ do not. Publishing it
+    # repeated their previous close, which the backtest read as a 0% week.
+    import time
+
+    from app import alphavantage as av
+
+    monkeypatch.setattr(fs, "DATA_DIR", str(tmp_path))
+    others = [k for k in config.CROSS_ASSET if k not in config.CROSS_ASSET_FROM_WEEKLY]
+    _stale_state(tmp_path, others, updated=int(time.time()))
+    weeks = ["2026-01-02", "2026-01-09"]
+    closes = {"AAPL": [10.0, 11.0], "SPY": [100.0, None], "QQQ": [200.0, 210.0]}
+    _write(tmp_path, "weekly.json", {"dates": weeks, "closes": closes})
+    fs.run_cross_asset(av.Budget(25))
+    published = json.loads((tmp_path / "crossasset.json").read_text())
+    assert published["dates"] == weeks[:1]
+    assert published["series"]["QQQ"]["values"] == [200.0]
+
+    # Once both have it, the week appears.
+    closes["SPY"][1] = 101.0
+    _write(tmp_path, "weekly.json", {"dates": weeks, "closes": closes})
+    fs.run_cross_asset(av.Budget(25))
+    published = json.loads((tmp_path / "crossasset.json").read_text())
+    assert published["dates"] == weeks
+    assert published["series"]["SPY"]["values"] == [100.0, 101.0]
+
+
+def test_saturday_refreshes_the_proxies_and_the_weekend_covers_everything(tmp_path, monkeypatch):
+    from app import alphavantage as av
+
+    monkeypatch.setattr(fs, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(fs, "run_cross_asset", lambda *a, **k: None)
+    monkeypatch.setattr(fs, "run_fundamentals", lambda *a, **k: None)
+    asked = []
+
+    def fetch(symbol, session, budget):
+        asked.append(symbol)
+        return {"symbol": symbol, "dates": ["2026-01-02"], "closes": [1.0]}
+
+    monkeypatch.setattr(av, "fetch_weekly", fetch)
+    fs.run_weekend(av.Budget(25), 0)
+    assert set(config.PROXIES) <= set(asked)
+    fs.run_weekend(av.Budget(25), 1)
+    assert sorted(asked) == sorted(config.ALL_SYMBOLS)
 
 
 def test_cross_asset_keeps_the_reserve_against_retries(tmp_path, monkeypatch):

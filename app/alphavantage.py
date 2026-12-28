@@ -139,7 +139,13 @@ def _series(body: dict[str, Any], key_fragment: str) -> dict[str, dict[str, str]
 
 
 def fetch_daily(symbol: str, session: requests.Session, budget: Budget) -> dict[str, Any]:
-    """100 daily bars, newest last. The final bar is the latest close."""
+    """Up to 100 daily bars, newest last. The final bar is the latest close.
+
+    Zero-volume rows are dropped. Alpha Vantage sent one for Christmas Day 2026, a
+    market holiday, with the previous close repeated as open, high, low and
+    close. Read as a session, it turns every daily change into 0.00%. Nothing
+    tracked here goes a real session without a trade.
+    """
     body = _payload(
         session,
         {
@@ -151,7 +157,8 @@ def fetch_daily(symbol: str, session: requests.Session, budget: Budget) -> dict[
     )
     series = _series(body, "time series (daily)")
 
-    dates = sorted(series)[-config.DAILY_POINTS:]
+    traded = [d for d in series if float(series[d]["5. volume"]) > 0]
+    dates = sorted(traded)[-config.DAILY_POINTS:]
     bars: list[tuple[str, dict[str, float]]] = []
     for date in dates:
         row = series[date]

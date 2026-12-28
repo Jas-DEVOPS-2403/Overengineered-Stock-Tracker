@@ -99,6 +99,12 @@ Saturday, i.e. an asset-class comparison missing the main asset class. SPY and
 QQQ are now `TIME_SERIES_WEEKLY_ADJUSTED` entries in `CROSS_ASSET`, which also
 keeps them total return.
 
+**A new week is held back until SPY and QQQ both have it.** The weekly grid is
+the union of all equity dates, and the weekend refresh covers half the symbols
+a day. Without the hold, the first half added the week and the resample
+repeated the proxies' last close, a false 0% week that the backtest read. The
+proxies are also refreshed first, on Saturday, so the hold is rarely needed.
+
 **Raw cross-asset points live in `data/state/crossasset.json`,** which the page
 never fetches. It is the input to the weekly resample; shipping thousands of
 daily points per series to the browser would be pointless.
